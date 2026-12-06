@@ -18,7 +18,7 @@ const EXT={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'};
 const pimg=multer({storage:multer.diskStorage({destination:IMG,filename:(q,f,cb)=>cb(null,crypto.randomBytes(8).toString('hex')+(EXT[f.mimetype]||'.jpg'))}),limits:{fileSize:3*1024*1024},fileFilter:(q,f,cb)=>cb(null,!!EXT[f.mimetype])});
 const rmImg=f=>{if(f)fs.unlink(path.join(IMG,path.basename(f)),()=>{})};
 const tokens=new Set();
-app.use(express.json());app.get('/',(q,s)=>s.sendFile(path.join(__dirname,'index.html')));app.get('/admin.html',(q,s)=>s.sendFile(path.join(__dirname,'admin.html')));
+app.use(express.json());app.use('/products',express.static(IMG));app.get('/',(q,s)=>s.sendFile(path.join(__dirname,'index.html')));app.get('/admin.html',(q,s)=>s.sendFile(path.join(__dirname,'admin.html')));
 const auth=(q,s,n)=>tokens.has(q.get('x-token')||q.query.t)?n():s.status(401).json({error:'غير مصرح'});
 const clean=b=>({ar:String(b.ar||'').slice(0,80),name:String(b.name||'').slice(0,40),cat:String(b.cat||''),price:Math.max(0,+b.price||0),off:Math.min(90,Math.max(0,+b.off||0)),l1:String(b.l1||'').slice(0,14),l2:String(b.l2||'').slice(0,18),accent:b.accent==='red'?'red':'gold',stock:Math.max(0,parseInt(b.stock)||0)});
 const price=p=>Math.round(p.price*(100-p.off)/100);
