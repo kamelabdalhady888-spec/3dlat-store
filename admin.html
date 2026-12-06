@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة تحكم 3DLAT</title>
+<style>
+:root{--bg:#0b0b0b;--p:#161616;--l:#2a2a2a;--t:#f5f5f5;--m:#a8a8a8;--g:#ffd400;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font-family:Cairo,Tahoma,Arial,sans-serif;padding:16px;line-height:1.5}
+h1,h2{margin:0 0 12px}h1 span{color:var(--g)}
+input,select,button,textarea{font:inherit;background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}button.y{background:var(--g);color:#000;font-weight:700;border:0}button.r{color:#ff7b7b}
+.box{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:16px;margin-bottom:16px}
+.login{max-width:340px;margin:12vh auto;display:grid;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}.tabs button.on{background:var(--g);color:#000;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.row>*{flex:1;min-width:120px}
+.m{color:var(--m);font-size:.85rem}.hide{display:none}
+.item{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--l);padding:10px 0;flex-wrap:wrap}
+.item:last-child{border:0}.item img,.ph{width:56px;height:56px;object-fit:cover;border-radius:8px;background:#222;flex:none}
+.grow{flex:1;min-width:160px}
+.order{border:1px solid var(--l);border-radius:12px;padding:14px;margin-bottom:12px;display:grid;gap:6px}
+.order .h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tag{background:var(--g);color:#000;border-radius:6px;padding:0 8px;font-weight:700;font-size:.8rem}
+.rc{width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--l)}
+#msg{position:fixed;bottom:16px;inset-inline:16px;max-width:420px;margin:auto;background:var(--g);color:#000;font-weight:700;padding:10px 14px;border-radius:10px;display:none;text-align:center}
+</style>
+</head>
+<body>
+<div id="login" class="login box">
+  <h1><span>3D</span>LAT — دخول الأدمن</h1>
+  <input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password">
+  <button class="y" id="go">دخول</button>
+</div>
+
+<div id="app" class="hide">
+  <div class="top"><h1><span>3D</span>LAT — لوحة التحكم</h1><div><button id="bk">نسخة احتياطية</button> <button id="out">خروج</button></div></div>
+  <div class="tabs"><button data-t="o" class="on">الطلبات</button><button data-t="p">المنتجات</button><button data-t="c">الأقسام</button></div>
+
+  <div id="t-o">
+    <div class="row"><select id="of"><option value="">كل الحالات</option></select></div>
+    <div id="orders"></div>
+  </div>
+
+  <div id="t-p" class="hide">
+    <div class="box"><h2 id="ftitle">إضافة منتج</h2>
+      <div class="row"><input id="ar" placeholder="اسم المنتج بالعربي"><input id="nm" placeholder="الاسم بالإنجليزي"><select id="cat"></select></div>
+      <div class="row"><input id="price" type="number" min="0" placeholder="السعر"><input id="off" type="number" min="0" max="90" placeholder="خصم %"><input id="stock" type="number" min="0" placeholder="المخزون"></div>
+      <div class="row"><input id="l1" placeholder="سطر العبوة 1 (للصورة المرسومة)"><input id="l2" placeholder="سطر العبوة 2"><select id="acc"><option value="gold">أصفر</option><option value="red">أحمر</option></select></div>
+      <div class="row"><input id="img" type="file" accept="image/jpeg,image/png,image/webp"><label class="m"><input id="rm" type="checkbox"> حذف الصورة الحالية</label></div>
+      <button class="y" id="save">حفظ</button> <button id="cancel" class="hide">إلغاء التعديل</button>
+    </div>
+    <div class="box"><h2>استيراد جماعي (CSV)</h2>
+      <p class="m">الأعمدة بالترتيب: الاسم بالعربي, الاسم بالإنجليزي, اسم القسم, السعر, الخصم, المخزون. السطر الأول عناوين. اسم القسم لازم يطابق قسم موجود. الصور بتتضاف بعد كده من كل منتج.</p>
+      <input id="csv" type="file" accept=".csv"> <button class="y" id="imp">استيراد</button>
+    </div>
+    <div class="box"><h2>المنتجات <span class="m" id="pc"></span></h2><div id="plist"></div></div>
+  </div>
+
+  <div id="t-c" class="hide">
+    <div class="box"><h2>إضافة قسم</h2><div class="row"><input id="cn" placeholder="اسم القسم"><button class="y" id="cadd" style="flex:0">إضافة</button></div></div>
+    <div class="box"><h2>الأقسام</h2><div id="clist"></div></div>
+  </div>
+</div>
+<div id="msg"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const ST={new:"جديد",confirmed:"تم التأكيد",shipped:"تم الشحن",delivered:"تم التسليم",cancelled:"ملغي"};
+const PAYM={cod:"الدفع عند الاستلام",instapay:"إنستاباي",cash:"فودافون كاش"};
+let TOKEN=sessionStorage.getItem("at")||"",CATS=[],PRODS=[],EDIT=null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function msg(t){const m=$("#msg");m.textContent=t;m.style.display="block";clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display="none",3000)}
+async function api(url,opt={}){
+  opt.headers=Object.assign({"x-token":TOKEN},opt.headers||{});
+  const r=await fetch(url,opt);
+  if(r.status===401&&TOKEN){logout();throw new Error("انتهت الجلسة، ادخل تاني")}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error((j&&j.error)||"حصل خطأ");
+  return j;
+}
+const J=(m,b)=>({method:m,headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+const run=f=>f().catch(e=>msg(e.message));
+
+function show(){const on=!!TOKEN;$("#login").classList.toggle("hide",on);$("#app").classList.toggle("hide",!on);if(on)loadAll()}
+function logout(){TOKEN="";sessionStorage.removeItem("at");show()}
+$("#go").onclick=()=>run(async()=>{const j=await api("/api/admin/login",J("POST",{password:$("#pw").value}));TOKEN=j.token;sessionStorage.setItem("at",TOKEN);$("#pw").value="";show()});
+$("#pw").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
+$("#out").onclick=logout;
+$("#bk").onclick=()=>{location.href="/api/admin/backup?t="+encodeURIComponent(TOKEN)};
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  ["o","p","c"].forEach(t=>$("#t-"+t).classList.toggle("hide",t!==b.dataset.t));
+});
+
+async function loadAll(){await run(async()=>{CATS=await api("/api/categories");PRODS=await api("/api/products");drawCats();drawProds();await loadOrders()})}
+const cname=id=>(CATS.find(c=>c.id===id)||{}).name||"—";
+
+/* orders */
+$("#of").innerHTML+=Object.entries(ST).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+$("#of").onchange=()=>run(loadOrders);
+async function loadOrders(){
+  const f=$("#of").value,list=(await api("/api/admin/orders")).filter(o=>!f||o.status===f);
+  $("#orders").innerHTML=list.length?list.map(o=>`<div class="order" data-id="${esc(o.id)}">
+   <div class="h"><b>طلب #${esc(o.id)} <span class="tag">${PAYM[o.method]||esc(o.method)}</span></b><span class="m">${new Date(o.date).toLocaleString("ar-EG")}</span></div>
+   <div>${esc(o.name)} — <a href="tel:${esc(o.phone)}" style="color:var(--g)">${esc(o.phone)}</a></div>
+   <div class="m">${esc(o.city)} — ${esc(o.address)}${o.note?" — ملحوظة: "+esc(o.note):""}</div>
+   <div>${o.items.map(i=>esc(i.ar)+" × "+i.qty+" ("+i.price+" ج.م)").join("<br>")}</div>
+   <div class="m">المنتجات ${o.subtotal} + شحن ${o.shipping}</div><b>الإجمالي: ${o.total} ج.م</b>
+   ${o.receipt?`<a href="/api/admin/receipt/${encodeURIComponent(o.receipt)}?t=${encodeURIComponent(TOKEN)}" target="_blank"><img class="rc" alt="إيصال" src="/api/admin/receipt/${encodeURIComponent(o.receipt)}?t=${encodeURIComponent(TOKEN)}"></a>`:""}
+   <div class="row" style="align-items:center"><select data-st>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${o.status===k?"selected":""}>${v}</option>`).join("")}</select>
+   <label><input type="checkbox" data-paid ${o.paid?"checked":""}> تم تأكيد الدفع</label><button class="r" data-delo style="flex:0">مسح</button></div></div>`).join(""):'<p class="m">مفيش طلبات.</p>';
+}
+$("#orders").onchange=e=>{const id=e.target.closest(".order")?.dataset.id;if(!id)return;
+  if(e.target.matches("[data-st]"))run(async()=>{await api("/api/admin/orders/"+id,J("PATCH",{status:e.target.value}));msg("تم تحديث الحالة")});
+  if(e.target.matches("[data-paid]"))run(async()=>{await api("/api/admin/orders/"+id,J("PATCH",{paid:e.target.checked}));msg("تم التحديث")})};
+$("#orders").onclick=e=>{if(!e.target.matches("[data-delo]"))return;const id=e.target.closest(".order").dataset.id;
+  if(confirm("تمسح الطلب؟"))run(async()=>{await api("/api/admin/orders/"+id,{method:"DELETE"});loadOrders()})};
+
+/* products */
+function drawCats(){
+  $("#cat").innerHTML=CATS.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+  $("#clist").innerHTML=CATS.map(c=>`<div class="item" data-id="${esc(c.id)}"><input class="grow" value="${esc(c.name)}"><button class="y" data-csave>حفظ</button><button class="r" data-cdel>حذف</button></div>`).join("");
+}
+function drawProds(){
+  $("#pc").textContent="("+PRODS.length+")";
+  $("#plist").innerHTML=PRODS.length?PRODS.map(p=>`<div class="item" data-id="${esc(p.id)}">${p.img?`<img src="${esc(p.img)}" alt="">`:'<div class="ph"></div>'}
+   <div class="grow"><b>${esc(p.ar)}</b><div class="m">${esc(cname(p.cat))} — ${p.price} ج.م${p.off?" (خصم "+p.off+"%)":""} — مخزون: ${p.stock}</div></div>
+   <button data-pedit>تعديل</button><button class="r" data-pdel>حذف</button></div>`).join(""):'<p class="m">مفيش منتجات لسه.</p>';
+}
+function resetForm(){EDIT=null;["ar","nm","price","off","stock","l1","l2","img"].forEach(i=>$("#"+i).value="");$("#rm").checked=false;$("#acc").value="gold";$("#ftitle").textContent="إضافة منتج";$("#cancel").classList.add("hide")}
+$("#cancel").onclick=resetForm;
+$("#save").onclick=()=>run(async()=>{
+  if(!$("#ar").value||!$("#price").value)throw new Error("اكتب الاسم والسعر");
+  const fd=new FormData();
+  fd.append("ar",$("#ar").value);fd.append("name",$("#nm").value);fd.append("cat",$("#cat").value);fd.append("price",$("#price").value);
+  fd.append("off",$("#off").value||0);fd.append("stock",$("#stock").value||0);fd.append("l1",$("#l1").value);fd.append("l2",$("#l2").value);fd.append("accent",$("#acc").value);
+  if($("#rm").checked)fd.append("removeImg","1");
+  if($("#img").files[0])fd.append("image",$("#img").files[0]);
+  await api(EDIT?"/api/admin/products/"+EDIT:"/api/admin/products",{method:EDIT?"PUT":"POST",body:fd});
+  msg("تم الحفظ");resetForm();PRODS=await api("/api/products");drawProds();
+});
+$("#plist").onclick=e=>{const id=e.target.closest(".item")?.dataset.id,p=PRODS.find(x=>x.id===id);if(!p)return;
+  if(e.target.matches("[data-pedit]")){EDIT=id;$("#ar").value=p.ar;$("#nm").value=p.name||"";$("#cat").value=p.cat;$("#price").value=p.price;$("#off").value=p.off;$("#stock").value=p.stock;$("#l1").value=p.l1||"";$("#l2").value=p.l2||"";$("#acc").value=p.accent||"gold";
+    $("#ftitle").textContent="تعديل: "+p.ar;$("#cancel").classList.remove("hide");scrollTo({top:0,behavior:"smooth"})}
+  if(e.target.matches("[data-pdel]")&&confirm("تحذف المنتج؟"))run(async()=>{await api("/api/admin/products/"+id,{method:"DELETE"});PRODS=await api("/api/products");drawProds()})};
+
+function parseCSV(t){const rows=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch=='"'&&t[i+1]=='"'){c+='"';i++}else if(ch=='"')q=false;else c+=ch}
+  else if(ch=='"')q=true;else if(ch==","){r.push(c);c=""}else if(ch=="\n"){r.push(c);rows.push(r);r=[];c=""}else if(ch!="\r")c+=ch}
+  if(c||r.length){r.push(c);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
+$("#imp").onclick=()=>run(async()=>{
+  const f=$("#csv").files[0];if(!f)throw new Error("اختار ملف CSV");
+  const byName=Object.fromEntries(CATS.map(c=>[c.name.trim(),c.id]));
+  const rows=parseCSV((await f.text()).replace(/^\uFEFF/,"")).slice(1).map(r=>({ar:(r[0]||"").trim(),name:(r[1]||"").trim(),cat:byName[(r[2]||"").trim()]||"",price:r[3],off:r[4],stock:r[5]}));
+  const j=await api("/api/admin/products/bulk",J("POST",{rows}));
+  msg("تم استيراد "+j.added+" منتج"+(j.skipped?" وتخطي "+j.skipped+" (اسم قسم أو سعر غلط)":""));
+  PRODS=await api("/api/products");drawProds()});
+
+/* categories */
+$("#cadd").onclick=()=>run(async()=>{await api("/api/admin/categories",J("POST",{name:$("#cn").value}));$("#cn").value="";CATS=await api("/api/categories");drawCats()});
+$("#clist").onclick=e=>{const row=e.target.closest(".item");if(!row)return;const id=row.dataset.id;
+  if(e.target.matches("[data-csave]"))run(async()=>{await api("/api/admin/categories/"+id,J("PUT",{name:row.querySelector("input").value}));msg("تم الحفظ");CATS=await api("/api/categories");drawCats()});
+  if(e.target.matches("[data-cdel]")&&confirm("تحذف القسم؟"))run(async()=>{await api("/api/admin/categories/"+id,{method:"DELETE"});CATS=await api("/api/categories");drawCats()})};
+
+show();
+</script>
+</body>
+</html>
