@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: 3dlat-store
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    disk:
+      name: 3dlat-store-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: STORAGE_DIR
+        value: /var/data
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: INSTAPAY
+        sync: false
+      - key: CASH_NUMBER
+        sync: false
+      - key: SHIPPING
+        value: "50"
